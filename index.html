@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="bg" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Димитровград · Живата Памет</title>
+<meta name="description" content="Интерактивна памет на Димитровград. Събери енергията на града и го събуди.">
+<meta property="og:title" content="Димитровград · Живата Памет">
+<meta property="og:description" content="Събери златната енергия на града. Събуди сърцето му.">
+<meta property="og:image" content="share-heart.jpg">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="bg_BG">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --bg: #070b10;
+  --surface: #0f1520;
+  --text: #f0ebe3;
+  --muted: #9aa4b2;
+  --gold: #d4af37;
+  --gold-bright: #f5e6a3;
+  --accent: #c45c48;
+  --line: rgba(212,175,55,0.18);
+}
+[data-theme="light"] {
+  --bg: #f4efe6;
+  --surface: #ebe3d6;
+  --text: #1a1612;
+  --muted: #6b5e52;
+  --gold: #a67c2d;
+  --gold-bright: #c9a227;
+  --accent: #8b3a2b;
+  --line: rgba(166,124,45,0.22);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Outfit', system-ui, sans-serif;
+  overflow-x: hidden;
+  transition: background .5s, color .5s;
+  cursor: crosshair;
+}
+
+/* CONTROLS */
+.controls {
+  position: fixed; top: 16px; right: 16px; z-index: 100;
+  display: flex; gap: 8px;
+}
+.ctrl {
+  width: 42px; height: 42px; border-radius: 50%;
+  border: 1px solid var(--line); background: var(--surface);
+  color: var(--text); font-size: 14px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: .3s;
+}
+.ctrl:hover { border-color: var(--gold); color: var(--gold); }
+
+/* HERO STAGE */
+.aura-stage {
+  position: relative;
+  width: 100%;
+  height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+#auraCanvas {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+}
+.hero-content {
+  position: relative; z-index: 5;
+  text-align: center;
+  pointer-events: none;
+  transition: transform .9s cubic-bezier(.23,1,.32,1), opacity .6s;
+}
+.hero-content.awake {
+  transform: scale(1.06);
+}
+.hero-kicker {
+  font-size: 11px; letter-spacing: .32em; text-transform: uppercase;
+  color: var(--gold); margin-bottom: 18px;
+}
+.hero-name {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(3.2rem, 9vw, 6.8rem);
+  font-weight: 400; line-height: .92;
+}
+.hero-name em { font-style: italic; color: var(--gold); }
+.heart-row {
+  display: flex; justify-content: center; gap: 22px;
+  margin: 24px 0 14px;
+  font-size: 2rem; color: var(--gold);
+  transition: transform .6s, filter .6s;
+}
+.heart-row.active {
+  transform: scale(1.3);
+  filter: drop-shadow(0 0 20px var(--gold-bright));
+}
+.hero-sub {
+  font-size: 14px; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--muted); max-width: 36ch; margin: 0 auto;
+}
+
+/* HINT */
+.hint {
+  position: absolute; bottom: 32px; left: 50%; transform: translateX(-50%);
+  font-size: 11px; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--muted); z-index: 6;
+  transition: opacity .5s;
+}
+.hint.hidden { opacity: 0; }
+
+/* ENERGY METER */
+.meter {
+  position: fixed; top: 50%; right: 14px; transform: translateY(-50%);
+  width: 6px; height: 180px; background: var(--line);
+  border-radius: 4px; z-index: 40; overflow: hidden;
+}
+.meter-fill {
+  position: absolute; bottom: 0; left: 0; width: 100%;
+  background: linear-gradient(to top, var(--accent), var(--gold-bright));
+  height: 0%;
+  transition: height .3s cubic-bezier(.23,1,.32,1);
+  box-shadow: 0 0 18px var(--gold);
+}
+
+/* MEMORY NODES */
+.nodes {
+  position: absolute; inset: 0; z-index: 4;
+  pointer-events: none;
+}
+.node {
+  position: absolute;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 2px solid var(--gold-bright);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform .35s, box-shadow .35s;
+  box-shadow: 0 0 12px rgba(212,175,55,0.4);
+}
+.node:hover {
+  transform: scale(1.6);
+  box-shadow: 0 0 28px rgba(245,230,163,0.7);
+}
+.node.unlocked {
+  background: var(--gold-bright);
+  box-shadow: 0 0 30px var(--gold-bright);
+}
+
+/* CONTENT */
+.content {
+  padding: 90px 5vw 140px;
+  max-width: 1100px; margin: 0 auto;
+}
+.section-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  margin-bottom: 12px;
+}
+.section-dek {
+  color: var(--muted); max-width: 48ch; margin-bottom: 48px; line-height: 1.7;
+}
+
+/* TIMELINE */
+.timeline {
+  display: grid;
+  gap: 18px;
+}
+.tl-item {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px 24px;
+  transition: transform .4s, border-color .4s;
+  cursor: pointer;
+}
+.tl-item:hover {
+  transform: translateY(-4px);
+  border-color: var(--gold);
+}
+.tl-year {
+  font-size: 12px; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--gold); margin-bottom: 6px;
+}
+.tl-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.35rem; margin-bottom: 8px;
+}
+.tl-text {
+  font-size: .95rem; color: var(--muted); line-height: 1.65;
+}
+
+/* SHARE SECTION */
+.share-section {
+  margin: 100px auto 0;
+  max-width: 420px;
+  text-align: center;
+  position: relative;
+}
+.share-frame {
+  position: relative;
+  aspect-ratio: 1;
+  border: 2px solid var(--gold);
+  overflow: hidden;
+  margin-bottom: 28px;
+  transition: box-shadow .7s, transform .7s;
+  background: var(--surface);
+}
+.share-frame.awake {
+  box-shadow: 0 0 90px 12px rgba(212,175,55,0.45);
+  transform: scale(1.05);
+}
+.share-frame img {
+  width: 100%; height: 100%; object-fit: cover;
+  display: block;
+  opacity: 0.85;
+}
+.heart-overlay {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  font-size: 6.5rem;
+  color: var(--gold-bright);
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 0 30px var(--gold));
+  transition: all 1.2s cubic-bezier(.34,1.56,.64,1);
+  z-index: 10;
+}
+.heart-overlay.visible {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+.heart-overlay.pulse {
+  animation: heartPulse 2.8s ease-in-out infinite;
+}
+@keyframes heartPulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); }
+  50% { transform: translate(-50%, -50%) scale(1.12); }
+}
+
+.share-btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  background: var(--accent); color: #fff;
+  border: none; padding: 17px 34px;
+  font-family: 'Outfit', sans-serif;
+  font-size: 12px; letter-spacing: .16em; text-transform: uppercase;
+  cursor: pointer; transition: .35s;
+  border-radius: 4px;
+}
+.share-btn:hover {
+  background: var(--gold);
+  color: #0a0706;
+  transform: translateY(-3px);
+}
+.share-btn.ready {
+  background: linear-gradient(135deg, var(--gold), var(--gold-bright));
+  color: #0a0706;
+  box-shadow: 0 0 40px rgba(212,175,55,0.5);
+}
+
+.status {
+  margin-top: 16px;
+  font-size: 12px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  min-height: 20px;
+}
+.status.ready { color: var(--gold-bright); }
+
+footer {
+  text-align: center; padding: 60px 20px 50px;
+  border-top: 1px solid var(--line);
+  font-size: 12px; letter-spacing: .08em; color: var(--muted);
+}
+
+/* FLASH */
+.flash {
+  position: fixed; inset: 0; z-index: 150;
+  background: radial-gradient(circle, rgba(245,230,163,0.38), transparent 70%);
+  opacity: 0; pointer-events: none;
+  transition: opacity .5s;
+}
+.flash.active { opacity: 1; }
+
+/* TOAST */
+.toast {
+  position: fixed; bottom: 28px; left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: rgba(10,12,18,0.92);
+  border: 1px solid var(--line);
+  color: var(--text);
+  padding: 14px 22px;
+  border-radius: 14px;
+  font-size: 0.9rem;
+  max-width: 90vw;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .35s, transform .35s;
+  z-index: 200;
+  text-align: center;
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+@media (max-width: 700px) {
+  .meter { display: none; }
+  .heart-overlay { font-size: 4.5rem; }
+}
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <button class="ctrl" id="themeBtn">☾</button>
+  <button class="ctrl" id="langBtn">EN</button>
+  <button class="ctrl" id="soundBtn" aria-pressed="true">♪</button>
+</div>
+
+<div class="meter"><div class="meter-fill" id="meterFill"></div></div>
+<div class="flash" id="flash"></div>
+<div class="toast" id="toast"></div>
+
+<section class="aura-stage" id="auraStage">
+  <canvas id="auraCanvas"></canvas>
+  <div class="nodes" id="nodes"></div>
+  <div class="hero-content" id="heroContent">
+    <p class="hero-kicker" id="heroKicker"></p>
+    <h1 class="hero-name" id="heroName"></h1>
+    <div class="heart-row" id="heartRow">♥</div>
+    <p class="hero-sub" id="heroSub"></p>
+  </div>
+  <div class="hint" id="hint"></div>
+</section>
+
+<section class="content">
+  <h2 class="section-title" id="timelineTitle"></h2>
+  <p class="section-dek" id="timelineDek"></p>
+
+  <div class="timeline" id="timeline"></div>
+
+  <div class="share-section">
+    <div class="share-frame" id="shareFrame">
+      <img src="share-heart.jpg" alt="Димитровград — Живата Памет" id="shareImg">
+      <div class="heart-overlay" id="heartOverlay">♥</div>
+    </div>
+    <button class="share-btn" id="fbShare"></button>
+    <p class="status" id="status"></p>
+  </div>
+</section>
+
+<footer>
+  <p id="footerText"></p>
+</footer>
+
+<script>
+(function(){
+  /* ========== COMPLETE TRANSLATIONS ========== */
+  const T = {
+    bg: {
+      title: "Димитровград · Живата Памет",
+      kicker: "Димитровград · 1947–2027",
+      name: "Живата<br><em>Памет</em>",
+      sub: "Събери енергията. Събуди сърцето на града.",
+      hint: "движи мишката · събери спомени",
+      timelineTitle: "Ключови моменти",
+      timelineDek: "Кликни върху възел или върху карта, за да отключиш гласа на града. Всяко действие добавя енергия.",
+      share: "Сподели сърцето",
+      status: "Събери енергия, за да събудиш града",
+      statusReady: "Сърцето е събудено · Сподели го!",
+      footer: "© 2026 · Живата Памет на Димитровград",
+      unlocked: "Споменът е отключен",
+      memories: [
+        { year: "1947", title: "Основаването", text: "На 2 септември 1947 г. селата Раковски, Марийно и Черноконево се обединяват. Ражда се Димитровград." },
+        { year: "1947–1950", title: "Бригадирите", text: "Около 50 000 младежи от цялата страна изграждат града. Девизът им: „Ние изграждаме града, градът изгражда нас.“" },
+        { year: "1950-те", title: "Сталински барок", text: "Монументални фасади, рустика, полуколони. Архитектурата става символ на новия строй." },
+        { year: "1951", title: "Музеят", text: "Открива се Музеят на социалистическото строителство — първият по рода си в България." },
+        { year: "1960–80", title: "Индустриалният пулс", text: "Азотно-торов завод, „Вулкан“, ТЕЦ „Марица-3“. Градът става важен химически и енергиен център." },
+        { year: "Парк Пеньо Пенев", title: "Паметта на поета", text: "Паркът пази спомена за бригадирското движение и за поета, който даде глас на епохата." },
+        { year: "1990–2020", title: "Преходът", text: "Индустрията се променя, но архитектурното наследство и духът на града остават." },
+        { year: "2027", title: "80 години", text: "Градът навършва 80 години. Живата памет продължава да бие." }
+      ]
+    },
+    en: {
+      title: "Dimitrovgrad · Living Memory",
+      kicker: "Dimitrovgrad · 1947–2027",
+      name: "Living<br><em>Memory</em>",
+      sub: "Gather the energy. Awaken the heart of the city.",
+      hint: "move the mouse · gather memories",
+      timelineTitle: "Key Moments",
+      timelineDek: "Click a node or a card to unlock the voice of the city. Every action adds energy.",
+      share: "Share the Heart",
+      status: "Gather energy to awaken the city",
+      statusReady: "The Heart is awake · Share it!",
+      footer: "© 2026 · The Living Memory of Dimitrovgrad",
+      unlocked: "Memory unlocked",
+      memories: [
+        { year: "1947", title: "The Founding", text: "On 2 September 1947 the villages of Rakovski, Mariyno and Chernokonevo united. Dimitrovgrad was born." },
+        { year: "1947–1950", title: "The Brigadiers", text: "About 50,000 young people from across the country built the city. Their motto: “We build the city, the city builds us.”" },
+        { year: "1950s", title: "Stalinist Baroque", text: "Monumental façades, rustic plinths, semi-columns. Architecture became a symbol of the new order." },
+        { year: "1951", title: "The Museum", text: "The Museum of Socialist Construction was opened — the first of its kind in Bulgaria." },
+        { year: "1960–80", title: "Industrial Pulse", text: "Nitrogen fertilizer plant, Vulkan, Maritsa-3 power station. The city became an important chemical and energy centre." },
+        { year: "Penyo Penev Park", title: "Memory of the Poet", text: "The park preserves the memory of the brigadier movement and of the poet who gave voice to the era." },
+        { year: "1990–2020", title: "The Transition", text: "Industry changed, yet the architectural heritage and the spirit of the city remained." },
+        { year: "2027", title: "80 Years", text: "The city turns 80. The living memory continues to beat." }
+      ]
+    }
+  };
+
+  let lang = localStorage.getItem('lm-lang') || 'bg';
+  let awake = false;
+  let energy = 0;
+
+  /* ========== APPLY LANGUAGE (FULL) ========== */
+  function applyLang(l) {
+    lang = l;
+    document.documentElement.lang = l;
+    localStorage.setItem('lm-lang', l);
+
+    const t = T[l];
+
+    // Document title
+    document.title = t.title;
+
+    // Static elements
+    document.getElementById('heroKicker').textContent = t.kicker;
+    document.getElementById('heroName').innerHTML = t.name;
+    document.getElementById('heroSub').textContent = t.sub;
+    document.getElementById('hint').textContent = t.hint;
+    document.getElementById('timelineTitle').textContent = t.timelineTitle;
+    document.getElementById('timelineDek').textContent = t.timelineDek;
+    document.getElementById('fbShare').textContent = t.share;
+    document.getElementById('footerText').textContent = t.footer;
+
+    // Status
+    const statusEl = document.getElementById('status');
+    if (awake) {
+      statusEl.textContent = t.statusReady;
+      statusEl.classList.add('ready');
+    } else {
+      statusEl.textContent = t.status;
+      statusEl.classList.remove('ready');
+    }
+
+    // Language button label
+    document.getElementById('langBtn').textContent = l === 'bg' ? 'EN' : 'БГ';
+
+    // Rebuild timeline completely
+    buildTimeline();
+  }
+
+  /* ========== TIMELINE ========== */
+  function buildTimeline() {
+    const timeline = document.getElementById('timeline');
+    timeline.innerHTML = '';
+    const memories = T[lang].memories;
+
+    memories.forEach((m, i) => {
+      const item = document.createElement('div');
+      item.className = 'tl-item';
+      item.innerHTML = `
+        <div class="tl-year">${m.year}</div>
+        <div class="tl-title">${m.title}</div>
+        <div class="tl-text">${m.text}</div>
+      `;
+      item.onclick = () => {
+        addEnergy(0.07);
+        tone(480 + i * 35, 0.35, 'sine', 0.06);
+        showToast(m.title);
+      };
+      timeline.appendChild(item);
+    });
+  }
+
+  /* ========== THEME ========== */
+  let theme = localStorage.getItem('lm-theme') || 'dark';
+  function setTheme(t) {
+    theme = t;
+    document.documentElement.setAttribute('data-theme', t);
+    document.getElementById('themeBtn').textContent = t === 'dark' ? '☀' : '☾';
+    localStorage.setItem('lm-theme', t);
+  }
+  setTheme(theme);
+  document.getElementById('themeBtn').onclick = () => setTheme(theme === 'dark' ? 'light' : 'dark');
+
+  /* ========== SOUND ========== */
+  let soundOn = true;
+  let actx = null;
+  function ensureAudio() {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+  }
+  function tone(freq, dur = 0.35, type = 'sine', vol = 0.06) {
+    if (!soundOn || !actx) return;
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, actx.currentTime);
+    g.gain.setValueAtTime(0.0001, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(vol, actx.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + dur + 0.05);
+  }
+  function fanfare() {
+    if (!soundOn) return;
+    ensureAudio();
+    [392, 523, 659, 784].forEach((f, i) => {
+      setTimeout(() => tone(f, 0.55, 'triangle', 0.08), i * 160);
+    });
+  }
+  document.getElementById('soundBtn').onclick = () => {
+    soundOn = !soundOn;
+    document.getElementById('soundBtn').textContent = soundOn ? '♪' : '✕';
+    if (soundOn) ensureAudio();
+  };
+
+  /* ========== ENERGY & AWAKENING ========== */
+  const meter = document.getElementById('meterFill');
+  const status = document.getElementById('status');
+  const heartOverlay = document.getElementById('heartOverlay');
+  const shareFrame = document.getElementById('shareFrame');
+  const shareBtn = document.getElementById('fbShare');
+  const heartRow = document.getElementById('heartRow');
+  const heroContent = document.getElementById('heroContent');
+  const flash = document.getElementById('flash');
+  const toast = document.getElementById('toast');
+
+  function addEnergy(amount) {
+    if (awake) return;
+    energy = Math.min(1, energy + amount);
+    meter.style.height = (energy * 100) + '%';
+    if (energy > 0.25) heartRow.classList.add('active');
+    if (energy > 0.65) heroContent.classList.add('awake');
+    if (energy >= 1 && !awake) {
+      awake = true;
+      triggerAwakening();
+    }
+  }
+
+  function triggerAwakening() {
+    flash.classList.add('active');
+    setTimeout(() => flash.classList.remove('active'), 800);
+    heartOverlay.classList.add('visible');
+    setTimeout(() => heartOverlay.classList.add('pulse'), 1000);
+    shareFrame.classList.add('awake');
+    shareBtn.classList.add('ready');
+    status.textContent = T[lang].statusReady;
+    status.classList.add('ready');
+    fanfare();
+  }
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toast.classList.remove('show'), 2800);
+  }
+
+  /* ========== CANVAS ========== */
+  const canvas = document.getElementById('auraCanvas');
+  const ctx = canvas.getContext('2d');
+  const stage = document.getElementById('auraStage');
+  let w, h, dpr;
+  const particles = [];
+  const COUNT = 240;
+  let pointer = { x: -999, y: -999, active: false };
+
+  function resize() {
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    w = stage.clientWidth;
+    h = stage.clientHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  for (let i = 0; i < COUNT; i++) {
+    particles.push({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      vx: (Math.random() - 0.5) * 0.45,
+      vy: (Math.random() - 0.5) * 0.45,
+      r: 0.6 + Math.random() * 2.1,
+      life: Math.random() * Math.PI * 2
+    });
+  }
+
+  function onPointer(e) {
+    const rect = stage.getBoundingClientRect();
+    const cx = e.touches ? e.touches[0].clientX : e.clientX;
+    const cy = e.touches ? e.touches[0].clientY : e.clientY;
+    pointer.x = cx - rect.left;
+    pointer.y = cy - rect.top;
+    pointer.active = true;
+    document.getElementById('hint').classList.add('hidden');
+    ensureAudio();
+    addEnergy(0.0038);
+    if (Math.random() > 0.9) tone(420 + Math.random() * 480, 0.22, 'sine', 0.035);
+  }
+  stage.addEventListener('mousemove', onPointer, { passive: true });
+  stage.addEventListener('touchmove', onPointer, { passive: true });
+  stage.addEventListener('mouseleave', () => pointer.active = false);
+  stage.addEventListener('touchend', () => pointer.active = false);
+
+  function frame() {
+    ctx.clearRect(0, 0, w, h);
+
+    const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7);
+    g.addColorStop(0, `rgba(212,175,55,${0.035 + energy * 0.14})`);
+    g.addColorStop(1, 'transparent');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    particles.forEach(p => {
+      if (pointer.active) {
+        const dx = pointer.x - p.x;
+        const dy = pointer.y - p.y;
+        const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+        if (dist < 170) {
+          const force = (170 - dist) / 170;
+          p.vx += (dx / dist) * force * 0.2;
+          p.vy += (dy / dist) * force * 0.2;
+        }
+      }
+
+      if (awake) {
+        const t = p.life;
+        const hx = 16 * Math.pow(Math.sin(t), 3);
+        const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+        const targetX = w / 2 + hx * (w * 0.012);
+        const targetY = h * 0.38 + hy * (h * 0.012);
+        p.vx += (targetX - p.x) * 0.012;
+        p.vy += (targetY - p.y) * 0.012;
+      }
+
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vx *= 0.96;
+      p.vy *= 0.96;
+
+      if (p.x < 0 || p.x > w) p.vx *= -1;
+      if (p.y < 0 || p.y > h) p.vy *= -1;
+
+      const alpha = 0.16 + energy * 0.55 + Math.sin(p.life) * 0.1;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * (1 + energy * 1.05), 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(245,230,163,${alpha})`;
+      ctx.fill();
+      p.life += 0.014;
+    });
+
+    if (!pointer.active && !awake) {
+      energy = Math.max(0, energy - 0.0007);
+      meter.style.height = (energy * 100) + '%';
+    }
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  /* ========== NODES ========== */
+  const nodesEl = document.getElementById('nodes');
+  const nodePositions = [
+    { x: 18, y: 28 }, { x: 72, y: 22 }, { x: 35, y: 55 },
+    { x: 82, y: 48 }, { x: 22, y: 72 }, { x: 65, y: 68 },
+    { x: 48, y: 38 }, { x: 55, y: 78 }
+  ];
+  nodePositions.forEach((pos, i) => {
+    const n = document.createElement('div');
+    n.className = 'node';
+    n.style.left = pos.x + '%';
+    n.style.top = pos.y + '%';
+    n.onclick = () => {
+      n.classList.add('unlocked');
+      addEnergy(0.09);
+      tone(520 + i * 40, 0.4, 'triangle', 0.07);
+      showToast(T[lang].unlocked + ' · ' + T[lang].memories[i].year);
+    };
+    nodesEl.appendChild(n);
+  });
+
+  /* ========== SHARE ========== */
+  document.getElementById('fbShare').onclick = () => {
+    const url = encodeURIComponent(window.location.href);
+    window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}`, '_blank', 'width=600,height=480');
+    if (awake) fanfare();
+  };
+
+  /* ========== INIT ========== */
+  document.getElementById('langBtn').onclick = () => applyLang(lang === 'bg' ? 'en' : 'bg');
+  applyLang(lang);
+})();
+</script>
+</body>
+</html>
